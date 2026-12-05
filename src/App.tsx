@@ -22,18 +22,23 @@ function formatElapsed(milliseconds: number) {
 }
 
 function App() {
-  const sessionStartedAt = useRef(Date.now())
+  const runningStartedAt = useRef(Date.now())
+  const accumulatedElapsed = useRef(0)
   const [elapsed, setElapsed] = useState(0)
   const [isPaused, setIsPaused] = useState(false)
   const [showStartupPrompt, setShowStartupPrompt] = useState(false)
 
   useEffect(() => {
+    if (isPaused) {
+      return
+    }
+
     const timer = window.setInterval(() => {
-      setElapsed(Date.now() - sessionStartedAt.current)
+      setElapsed(accumulatedElapsed.current + Date.now() - runningStartedAt.current)
     }, 250)
 
     return () => window.clearInterval(timer)
-  }, [])
+  }, [isPaused])
 
   useEffect(() => {
     if (!window.electronAPI || localStorage.getItem('workTimerStartupChoice')) {
@@ -58,8 +63,21 @@ function App() {
   }
 
   const resetTimer = () => {
-    sessionStartedAt.current = Date.now()
+    runningStartedAt.current = Date.now()
+    accumulatedElapsed.current = 0
     setElapsed(0)
+  }
+
+  const togglePause = () => {
+    if (isPaused) {
+      runningStartedAt.current = Date.now()
+      setIsPaused(false)
+      return
+    }
+
+    accumulatedElapsed.current += Date.now() - runningStartedAt.current
+    setElapsed(accumulatedElapsed.current)
+    setIsPaused(true)
   }
 
   return (
@@ -83,7 +101,7 @@ function App() {
           <button
             type="button"
             className="control-button primary"
-            onClick={() => setIsPaused((paused) => !paused)}
+            onClick={togglePause}
           >
             {isPaused ? 'Resume' : 'Pause'}
           </button>
