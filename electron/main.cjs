@@ -1,4 +1,4 @@
-const { app, BrowserWindow, ipcMain } = require('electron');
+const { app, BrowserWindow, ipcMain, Menu } = require('electron');
 const path = require('path');
 
 let mainWindow;
@@ -6,9 +6,10 @@ let mainWindow;
 function createWindow() {
   mainWindow = new BrowserWindow({
     width: 420,
-    height: 320,
+    height: 230,
     resizable: false,
     alwaysOnTop: true,
+    autoHideMenuBar: true,
     title: 'Work Time Tracker',
     webPreferences: {
       preload: path.join(__dirname, 'preload.cjs'),
@@ -16,6 +17,7 @@ function createWindow() {
       nodeIntegration: false,
     },
   });
+  mainWindow.setMenuBarVisibility(false);
 
   if (process.env.ELECTRON_START_URL) {
     mainWindow.loadURL(process.env.ELECTRON_START_URL);
@@ -29,6 +31,7 @@ function createWindow() {
 }
 
 app.whenReady().then(() => {
+  Menu.setApplicationMenu(null);
   createWindow();
 
   app.on('activate', () => {
