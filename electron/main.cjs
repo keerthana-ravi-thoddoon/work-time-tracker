@@ -6,7 +6,7 @@ let mainWindow;
 function createWindow() {
   mainWindow = new BrowserWindow({
     width: 420,
-    height: 230,
+    height: 250,
     resizable: false,
     alwaysOnTop: true,
     autoHideMenuBar: true,
