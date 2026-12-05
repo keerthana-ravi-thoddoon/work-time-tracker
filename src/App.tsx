@@ -1,0 +1,114 @@
+import { useEffect, useRef, useState } from 'react'
+import './App.css'
+
+declare global {
+  interface Window {
+    electronAPI?: {
+      getStartupStatus: () => Promise<{ openAtLogin: boolean }>
+      setStartupEnabled: (enabled: boolean) => Promise<{ openAtLogin: boolean }>
+    }
+  }
+}
+
+function formatElapsed(milliseconds: number) {
+  const totalSeconds = Math.floor(milliseconds / 1000)
+  const hours = Math.floor(totalSeconds / 3600)
+  const minutes = Math.floor((totalSeconds % 3600) / 60)
+  const seconds = totalSeconds % 60
+
+  return [hours, minutes, seconds]
+    .map((part) => String(part).padStart(2, '0'))
+    .join(':')
+}
+
+function App() {
+  const sessionStartedAt = useRef(Date.now())
+  const [elapsed, setElapsed] = useState(0)
+  const [isPaused, setIsPaused] = useState(false)
+  const [showStartupPrompt, setShowStartupPrompt] = useState(false)
+
+  useEffect(() => {
+    const timer = window.setInterval(() => {
+      setElapsed(Date.now() - sessionStartedAt.current)
+    }, 250)
+
+    return () => window.clearInterval(timer)
+  }, [])
+
+  useEffect(() => {
+    if (!window.electronAPI || localStorage.getItem('workTimerStartupChoice')) {
+      return
+    }
+
+    window.electronAPI.getStartupStatus().then((status) => {
+      if (!status.openAtLogin) {
+        setShowStartupPrompt(true)
+      } else {
+        localStorage.setItem('workTimerStartupChoice', 'enabled')
+      }
+    })
+  }, [])
+
+  const chooseStartup = async (enabled: boolean) => {
+    if (window.electronAPI) {
+      await window.electronAPI.setStartupEnabled(enabled)
+    }
+    localStorage.setItem('workTimerStartupChoice', enabled ? 'enabled' : 'disabled')
+    setShowStartupPrompt(false)
+  }
+
+  const resetTimer = () => {
+    sessionStartedAt.current = Date.now()
+    setElapsed(0)
+  }
+
+  return (
+    <main className="timer-app">
+      <header className="timer-header">
+        <div>
+          <p className="timer-eyebrow">Work session</p>
+          <h1>Time Tracker</h1>
+        </div>
+        <span className={isPaused ? 'status status-paused' : 'status'}>
+          {isPaused ? 'Paused' : 'Running'}
+        </span>
+      </header>
+
+      <section className="timer-panel" aria-label="Work timer">
+        <time className="timer-display" role="timer" aria-live="polite">
+          {formatElapsed(elapsed)}
+        </time>
+
+        <div className="timer-controls">
+          <button
+            type="button"
+            className="control-button primary"
+            onClick={() => setIsPaused((paused) => !paused)}
+          >
+            {isPaused ? 'Resume' : 'Pause'}
+          </button>
+          <button type="button" className="control-button" onClick={resetTimer}>
+            Reset
+          </button>
+        </div>
+      </section>
+
+      {showStartupPrompt && (
+        <dialog className="startup-dialog" open aria-labelledby="startup-title">
+          <h2 id="startup-title">Start at login?</h2>
+          <p>Open this timer whenever you sign in to Windows.</p>
+          <div className="dialog-actions">
+            <button type="button" onClick={() => chooseStartup(false)}>
+              Not now
+            </button>
+            <button type="button" className="primary" onClick={() => chooseStartup(true)}>
+              Start at login
+            </button>
+          </div>
+        </dialog>
+      )}
+    </main>
+  )
+}
+
+export default App
