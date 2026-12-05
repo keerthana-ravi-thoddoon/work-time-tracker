@@ -53,3 +53,7 @@ ipcMain.handle('startup:set', (_event, enabled) => {
 
   return app.getLoginItemSettings();
 });
+
+ipcMain.handle('app:close', () => {
+  app.quit();
+});

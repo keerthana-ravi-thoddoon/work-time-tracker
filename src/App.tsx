@@ -6,6 +6,7 @@ declare global {
     electronAPI?: {
       getStartupStatus: () => Promise<{ openAtLogin: boolean }>
       setStartupEnabled: (enabled: boolean) => Promise<{ openAtLogin: boolean }>
+      closeApp: () => Promise<void>
     }
   }
 }
@@ -80,6 +81,12 @@ function App() {
     setIsPaused(true)
   }
 
+  const closeTimer = () => {
+    if (window.electronAPI) {
+      window.electronAPI.closeApp()
+    }
+  }
+
   return (
     <main className="timer-app">
       <header className="timer-header">
@@ -107,6 +114,9 @@ function App() {
           </button>
           <button type="button" className="control-button" onClick={resetTimer}>
             Reset
+          </button>
+          <button type="button" className="control-button close" onClick={closeTimer}>
+            Close
           </button>
         </div>
       </section>
