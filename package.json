@@ -37,10 +37,15 @@
     "appId": "com.keerthana.worktimetracker",
     "productName": "Work Time Tracker",
     "files": [
-      "dist/**/*",
+      "dist/index.html",
+      "dist/assets/**/*",
+      "dist/favicon.svg",
       "electron/**/*",
       "package.json"
     ],
+    "directories": {
+      "output": "release"
+    },
     "win": {
       "target": "nsis",
       "artifactName": "Work-Time-Tracker-Setup.${ext}"

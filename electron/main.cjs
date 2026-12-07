@@ -20,10 +20,19 @@ function createWindow() {
   });
   mainWindow.setMenuBarVisibility(false);
 
+  mainWindow.webContents.on('did-fail-load', (_event, code, description, url) => {
+    console.error(`Timer UI failed to load (${code}): ${description} - ${url}`);
+  });
+  mainWindow.webContents.on('render-process-gone', (_event, details) => {
+    console.error(`Timer UI renderer exited: ${details.reason}`);
+  });
+
   if (process.env.ELECTRON_START_URL) {
     mainWindow.loadURL(process.env.ELECTRON_START_URL);
   } else {
-    mainWindow.loadFile(path.join(app.getAppPath(), 'dist', 'index.html'));
+    mainWindow
+      .loadFile(path.join(app.getAppPath(), 'dist', 'index.html'))
+      .catch((error) => console.error('Unable to load timer UI:', error));
   }
 
   mainWindow.on('closed', () => {
