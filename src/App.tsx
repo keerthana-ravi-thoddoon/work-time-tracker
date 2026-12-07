@@ -7,6 +7,8 @@ declare global {
       getStartupStatus: () => Promise<{ openAtLogin: boolean }>
       setStartupEnabled: (enabled: boolean) => Promise<{ openAtLogin: boolean }>
       closeApp: () => Promise<void>
+      onSystemSuspend: (callback: (suspendedAt: number) => void) => () => void
+      onSystemResume: (callback: (sleptFor: number) => void) => () => void
     }
   }
 }
@@ -27,10 +29,13 @@ function App() {
   const accumulatedElapsed = useRef(0)
   const [elapsed, setElapsed] = useState(0)
   const [isPaused, setIsPaused] = useState(false)
+  const [isSleeping, setIsSleeping] = useState(false)
+  const isPausedRef = useRef(false)
+  const isSleepingRef = useRef(false)
   const [showStartupPrompt, setShowStartupPrompt] = useState(false)
 
   useEffect(() => {
-    if (isPaused) {
+    if (isPaused || isSleeping) {
       return
     }
 
@@ -39,7 +44,37 @@ function App() {
     }, 250)
 
     return () => window.clearInterval(timer)
-  }, [isPaused])
+  }, [isPaused, isSleeping])
+
+  useEffect(() => {
+    if (!window.electronAPI) {
+      return
+    }
+
+    const removeSuspendListener = window.electronAPI.onSystemSuspend((suspendedAt) => {
+      if (!isSleepingRef.current && !isPausedRef.current) {
+        accumulatedElapsed.current += Math.max(0, suspendedAt - runningStartedAt.current)
+        setElapsed(accumulatedElapsed.current)
+      }
+      isSleepingRef.current = true
+      setIsSleeping(true)
+    })
+
+    const removeResumeListener = window.electronAPI.onSystemResume((sleptFor) => {
+      if (!isSleepingRef.current && !isPausedRef.current) {
+        runningStartedAt.current += Math.max(0, sleptFor)
+      } else if (!isPausedRef.current) {
+        runningStartedAt.current = Date.now()
+      }
+      isSleepingRef.current = false
+      setIsSleeping(false)
+    })
+
+    return () => {
+      removeSuspendListener()
+      removeResumeListener()
+    }
+  }, [])
 
   useEffect(() => {
     if (!window.electronAPI || localStorage.getItem('workTimerStartupChoice')) {
@@ -72,12 +107,14 @@ function App() {
   const togglePause = () => {
     if (isPaused) {
       runningStartedAt.current = Date.now()
+      isPausedRef.current = false
       setIsPaused(false)
       return
     }
 
     accumulatedElapsed.current += Date.now() - runningStartedAt.current
     setElapsed(accumulatedElapsed.current)
+    isPausedRef.current = true
     setIsPaused(true)
   }
 

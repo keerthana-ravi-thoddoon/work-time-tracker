@@ -1,7 +1,8 @@
-const { app, BrowserWindow, ipcMain, Menu } = require('electron');
+const { app, BrowserWindow, ipcMain, Menu, powerMonitor } = require('electron');
 const path = require('path');
 
 let mainWindow;
+let suspendedAt;
 
 function createWindow() {
   mainWindow = new BrowserWindow({
@@ -33,6 +34,29 @@ function createWindow() {
 app.whenReady().then(() => {
   Menu.setApplicationMenu(null);
   createWindow();
+
+  powerMonitor.on('suspend', () => {
+    suspendedAt = Date.now();
+    mainWindow?.webContents.send('system:suspend', suspendedAt);
+  });
+
+  powerMonitor.on('resume', () => {
+    const sleptFor = suspendedAt ? Date.now() - suspendedAt : 0;
+    suspendedAt = undefined;
+    mainWindow?.webContents.send('system:resume', sleptFor);
+  });
+
+  powerMonitor.on('unlock-screen', () => {
+    if (mainWindow && !mainWindow.isDestroyed()) {
+      if (mainWindow.isMinimized()) {
+        mainWindow.restore();
+      } else {
+        mainWindow.show();
+      }
+      mainWindow.setAlwaysOnTop(true);
+      mainWindow.focus();
+    }
+  });
 
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) {
